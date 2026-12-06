@@ -81,8 +81,9 @@ local ui = {
             end,
         },
     },
-    handleEvent = function(_, event)
+    handleEvent = function(self, event)
         handled_event = event
+        event.while_remote_apply = require("bookorbit_remote_apply").active(self)
     end,
 }
 
@@ -119,6 +120,8 @@ assertEqual(handled_event.name, "AnnotationsModified", "annotations modified eve
 assertEqual(handled_event.payload[1], ui.annotation.annotations[1], "event points at inserted item")
 assertEqual(handled_event.payload.nb_highlights_added, 1, "event increments highlight count")
 assertEqual(handled_event.payload.index_modified, 1, "event carries inserted index")
+assertEqual(handled_event.while_remote_apply, true, "the event is raised while the apply is marked")
+assertEqual(require("bookorbit_remote_apply").active(ui), false, "the mark is gone once applied")
 
 print("bookorbit_annotations_live_apply_test.lua: ok")
 

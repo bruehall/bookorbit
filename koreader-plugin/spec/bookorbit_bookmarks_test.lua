@@ -162,7 +162,10 @@ local ui = {
             return ""
         end,
     },
-    handleEvent = function(_, event) table.insert(handled_events, event) end,
+    handleEvent = function(self, event)
+        event.while_remote_apply = require("bookorbit_remote_apply").active(self)
+        table.insert(handled_events, event)
+    end,
 }
 
 resolvable["/body/DocFragment[7]"] = true
@@ -186,6 +189,8 @@ assertEqual(added_items[1].note, nil, "a title matching the chapter needs no not
 assertEqual(added_items[2].note, "My own label", "a title that is not the chapter becomes the note")
 assertEqual(applied[3].status, "failed", "an unresolvable position fails instead of landing")
 assertTrue(dirty_calls > 0, "the screen is refreshed after a change")
+assertTrue(#handled_events > 0 and handled_events[1].while_remote_apply == true,
+    "bookmark events are raised while the apply is marked")
 
 -- An entry already present locally is updated and acked with the local identity, not re-added.
 local before_count = #annotations

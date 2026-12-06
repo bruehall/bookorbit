@@ -25,6 +25,7 @@ local logger = require("logger")
 local md5 = require("ffi/sha2").md5
 local util = require("util")
 
+local BookOrbitRemoteApply = require("bookorbit_remote_apply")
 local BookOrbitSidecar = require("bookorbit_sidecar")
 
 local MAX_KEYS_PER_BOOK = 5000
@@ -469,9 +470,15 @@ applyEditFields = function(annotation, entry)
     if entry.datetimeUpdated then annotation.datetime_updated = entry.datetimeUpdated end
 end
 
+local applyLive
+
 -- Applies server changes to the OPEN book through ReaderAnnotation, so the
 -- view, footer and bookmark list stay coherent. Returns ack tables.
 function BookOrbitAnnotations.applyLive(ui, to_apply)
+    return BookOrbitRemoteApply.run(ui, applyLive, ui, to_apply)
+end
+
+applyLive = function(ui, to_apply)
     local applied, deleted, stamps = {}, {}, {}
     local document = ui.document
     local annotations = ui.annotation.annotations

@@ -29,6 +29,7 @@ local logger = require("logger")
 local md5 = require("ffi/sha2").md5
 
 local BookOrbitCapabilities = require("bookorbit_capabilities")
+local BookOrbitRemoteApply = require("bookorbit_remote_apply")
 local BookOrbitSidecar = require("bookorbit_sidecar")
 
 local MAX_KEYS_PER_BOOK = 500
@@ -168,8 +169,14 @@ local function refreshDogear(ui)
     end
 end
 
+local applyLive
+
 -- Applies server changes to the OPEN book through ReaderAnnotation.
 function BookOrbitBookmarks.applyLive(ui, to_apply)
+    return BookOrbitRemoteApply.run(ui, applyLive, ui, to_apply)
+end
+
+applyLive = function(ui, to_apply)
     local applied, deleted = {}, {}
     local document = ui.document
     local annotations = ui.annotation.annotations

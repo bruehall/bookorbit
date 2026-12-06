@@ -152,6 +152,7 @@ function MainMenu:diagnosticsSections()
     table.insert(sections, { title = _("Sync"), rows = {
         { _("Auto sync"), formatBool(self.settings.auto_sync) },
         { _("Two-way highlights & bookmarks"), formatBool(self.settings.annotation_sync) },
+        { _("Sync on annotation change"), formatBool(self.settings.annotation_sync_on_change) },
         { _("Skip offline auto-sync"), formatBool(self.settings.skip_sync_when_offline) },
         { _("Current sync"), jobText(sync_status.current) },
         { _("Current sync started"), jobStartedText(sync_status.current) },

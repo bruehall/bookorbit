@@ -3,7 +3,7 @@ local source = file:read("*a")
 file:close()
 local block = assert(source:match("(local function onAction.-)\nlocal function onBack"))
 local settings = { pages_before_update = 998 }
-local saved, saved_scale, applied_scale, catalog_redraws, redraws = nil, nil, nil, 0, 0
+local saved, saved_scale, saved_change_sync, applied_scale, catalog_redraws, redraws = nil, nil, nil, nil, 0, 0
 local page = {
     plugin = {
         settings = settings,
@@ -19,7 +19,9 @@ local page = {
 }
 local env = setmetatable({
     BoardMetrics = { setUserScale = function(value) applied_scale = value; return value end },
-    G_reader_settings = { flush = function() saved, saved_scale = settings.pages_before_update, settings.ui_scale end },
+    G_reader_settings = { flush = function()
+        saved, saved_scale, saved_change_sync = settings.pages_before_update, settings.ui_scale, settings.annotation_sync_on_change
+    end },
 }, { __index = _G })
 local chunk = assert(loadstring(block .. "\nreturn onAction"))
 setfenv(chunk, env)
@@ -36,6 +38,12 @@ assert(saved == 1, "enabling periodic pushes persists without a later unrelated 
 action(page, { kind = "ui-scale", value = 1.2 })
 assert(applied_scale == 1.2 and saved_scale == 1.2, "interface size is applied and persisted before redraw")
 assert(catalog_redraws == 1, "the catalog behind settings is rebuilt at the new interface size")
+assert(source:find('action = { kind = "flag", key = "annotation_sync_on_change" }', 1, true),
+    "Sync settings offer sync on annotation change")
+action(page, { kind = "flag", key = "annotation_sync_on_change" })
+assert(saved_change_sync == true, "turning on sync on annotation change persists")
+action(page, { kind = "flag", key = "annotation_sync_on_change" })
+assert(saved_change_sync == false, "turning it off persists")
 file = assert(io.open("koreader-plugin/bookorbit.koplugin/main.lua"))
 source = file:read("*a")
 file:close()

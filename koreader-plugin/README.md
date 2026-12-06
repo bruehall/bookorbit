@@ -68,6 +68,7 @@ Requires server 0.4+; against an older server the plugin falls back to upload-on
 - Identity is the highlight's creation datetime plus position, so extending a highlight on the device is recognized as a move, not a delete-and-recreate.
 - Styles map across formats (e.g. squiggly <-> underline, invert, named colors <-> hex).
 - Toggle via Settings > Sync > "Two-way highlights & bookmarks" (uploads keep working either way).
+- Optional: Settings > Sync > "Sync on annotation change" (off by default; needs Auto-sync and two-way highlights) exchanges the open book a few seconds after you add, delete or restyle a highlight, add, edit or remove a note, or set or clear a bookmark, so the change is in BookOrbit while you keep reading. Several changes in a row make one request, and changes BookOrbit itself applies are not sent back. It only syncs when the device is already online: it never turns Wi-Fi on or asks to, and an edit made offline goes out with the next connection, sleep or close.
 
 Original and text-only copies keep separate exchange acknowledgements, even on the same device. The web reader projects highlight positions into the selected EPUB and verifies the quote before drawing. Closed-book updates remain unverified until the live reader checks them; interrupted acknowledgements and failed live applies remain eligible for retry. Repeated text without a reliable location hint is left unresolved rather than placed arbitrarily.
 
@@ -89,6 +90,7 @@ The plugin follows KOReader's interface language. Its translations live in this 
 ## Limitations
 
 - Web highlight changes reach a closed book only via a manual sweep or its next open.
+- Sync on annotation change sends device edits as you make them, but changes made elsewhere still reach an open book only with its next exchange: your next edit, a manual sync, or reopening it. Editing a highlight's text (not its note) sends nothing until then either, because KOReader reports no change for it.
 - Web-created PDF highlights aren't supported (device PDF highlights sync up but aren't drawn over the PDF).
 - Books with reading stats but no sidecar path sync reading time only, until the full sweep covers them.
 - PDF bookmarks don't sync in either direction (the web has no PDF bookmark surface).

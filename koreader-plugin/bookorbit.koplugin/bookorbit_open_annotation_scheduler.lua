@@ -30,10 +30,27 @@ function OpenAnnotationScheduler:schedule(plugin, digest, reason, opts)
         phase = "scheduled",
     }
 
-    self.schedule_in(self.delay, function()
+    self.schedule_in(opts.delay or self.delay, function()
         self:run(plugin, token)
     end)
     return true
+end
+
+-- A sync for an annotation change. Every run reads the book's annotations as
+-- they are then, so a sync already waiting for this book is pushed back
+-- instead of joined by a second one, and keeps its reason: an open sync still
+-- retries a failed apply. A match in flight already ends in such a sync. A
+-- change sync never matches: the caller schedules it for a matched book only.
+function OpenAnnotationScheduler:reschedule(plugin, digest, reason, delay)
+    local pending = self.pending
+    if pending and pending.digest == digest then
+        if pending.phase == "matching" then return false end
+        return self:schedule(plugin, digest, pending.reason, {
+            match_retried = pending.match_retried,
+            delay = delay,
+        })
+    end
+    return self:schedule(plugin, digest, reason, { match_retried = true, delay = delay })
 end
 
 function OpenAnnotationScheduler:recordUnmatched(plugin, reason)

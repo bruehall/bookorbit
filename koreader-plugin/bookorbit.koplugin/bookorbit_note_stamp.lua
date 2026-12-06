@@ -8,22 +8,36 @@ then beats a later edit made elsewhere. Every note save, from the highlight
 dialog or the bookmark list, ends in ReaderHighlight:writePdfAnnotation
 ("content", item, ...), for EPUBs too (it returns early there), so the open
 book's ReaderHighlight is wrapped to stamp the item at that moment.
+
+The same rewrite sends no AnnotationsModified event, so on_note_saved is how
+the plugin hears of it.
 ]]
 
 local BookOrbitNoteStamp = {}
 
 local INSTALLED = "_bookorbit_note_stamp"
 
-function BookOrbitNoteStamp.install(ui)
+local function afterWrite(on_note_saved, item, ...)
+    if on_note_saved then
+        local ok, err = pcall(on_note_saved, item)
+        if not ok then require("logger").warn("BookOrbit: note save hook failed:", err) end
+    end
+    return ...
+end
+
+function BookOrbitNoteStamp.install(ui, on_note_saved)
     local highlight = ui and ui.highlight
     if type(highlight) ~= "table" or highlight[INSTALLED] then return false end
     local original = highlight.writePdfAnnotation
     if type(original) ~= "function" then return false end
     highlight.writePdfAnnotation = function(self, action, item, content)
-        if action == "content" and type(item) == "table" and item.drawer then
+        if action ~= "content" or type(item) ~= "table" then
+            return original(self, action, item, content)
+        end
+        if item.drawer then
             item.datetime_updated = os.date("%Y-%m-%d %H:%M:%S")
         end
-        return original(self, action, item, content)
+        return afterWrite(on_note_saved, item, original(self, action, item, content))
     end
     highlight[INSTALLED] = true
     return true

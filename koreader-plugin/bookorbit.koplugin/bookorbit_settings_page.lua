@@ -260,6 +260,9 @@ local function syncBody(page, w, avail, embedded)
             trail = MenuUI.stepper(settings.pages_before_update or 0, _("pages"), { kind = "push", delta = -1 }, { kind = "push", delta = 1 }) }),
         MenuUI.row(iw, { label = _("Skip when offline"), sub = _("Never wake Wi-Fi just to sync"), toggle = settings.skip_sync_when_offline == true, action = { kind = "flag", key = "skip_sync_when_offline" } }),
         MenuUI.row(iw, { label = _("Two-way highlights & bookmarks"), sub = _("Bring marks made elsewhere to this device"), toggle = settings.annotation_sync == true, action = { kind = "flag", key = "annotation_sync" } }),
+        MenuUI.row(iw, { label = _("Sync on annotation change"),
+            sub = (settings.auto_sync == true and settings.annotation_sync == true) and _("Sync highlights and notes when they change") or _("Needs Auto-sync and two-way highlights"),
+            toggle = settings.annotation_sync_on_change == true, action = { kind = "flag", key = "annotation_sync_on_change" } }),
     }, { inset = 0 })
     local options = { _("Jump"), _("Ask"), _("Stay") }
     local fwd = indexOf(STRATEGY_ORDER, settings.sync_forward, 2)

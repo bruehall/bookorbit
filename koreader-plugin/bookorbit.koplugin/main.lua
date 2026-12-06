@@ -47,6 +47,7 @@ local BookOrbitMainMenu = require("bookorbit_main_menu")
 local BookOrbitMenuPin = require("bookorbit_menu_pin")
 local BookOrbitNoteStamp = require("bookorbit_note_stamp")
 local BookOrbitProgressSync = require("bookorbit_progress_sync")
+local BookOrbitRemoteApply = require("bookorbit_remote_apply")
 local BookOrbitSidecar = require("bookorbit_sidecar")
 local BookOrbitSweep = require("bookorbit_sweep")
 local BookOrbitUpdater = require("bookorbit_updater")
@@ -64,6 +65,10 @@ local SYNC_JOB_PRIORITY = BookOrbitSyncCoordinator.PRIORITY
 local OPEN_ANNOTATION_SYNC_DELAY = 2
 local OPEN_HIGHLIGHT_RETRY_DELAY = 8
 local OPEN_HIGHLIGHT_MAX_RETRIES = 2
+local ANNOTATION_CHANGE_SYNC_REASON = "annotation_change"
+-- Long enough to fold a highlight and its follow-up taps (a style, a note
+-- added from the same dialog) into one request.
+local ANNOTATION_CHANGE_SYNC_DELAY = 5
 
 local BookOrbit = WidgetContainer:extend{
     name = "bookorbit",
@@ -96,6 +101,7 @@ BookOrbit.default_settings = {
     auto_sync = false,
     skip_sync_when_offline = false,
     annotation_sync = true,
+    annotation_sync_on_change = false,
     pages_before_update = 3,
     sync_forward = SYNC_STRATEGY.PROMPT,
     sync_backward = SYNC_STRATEGY.DISABLE,
@@ -742,6 +748,12 @@ function BookOrbit:requestAnnotationExchange(source)
                 self:exchangeAnnotationsForOpenBook(source or "auto")
                 done()
             end
+            -- An edit never wakes Wi-Fi or asks for it. It stays pending for
+            -- the next connection, and the sleep and close syncs carry it.
+            if source == ANNOTATION_CHANGE_SYNC_REASON then
+                if NetworkMgr:isConnected() then execute() else done() end
+                return
+            end
             if NetworkMgr:willRerunWhenConnected(function()
                     self:runInSyncCoroutine(execute)
                 end) then
@@ -1006,7 +1018,9 @@ function BookOrbit:onReaderReady()
             })
         end)
     end
-    BookOrbitNoteStamp.install(self.ui)
+    BookOrbitNoteStamp.install(self.ui, function()
+        self:scheduleAnnotationChangeSync()
+    end)
     self:registerEvents()
 
     self.last_page = self.ui:getCurrentPage()
@@ -1091,6 +1105,36 @@ function BookOrbit:matchOpenBookForAutoSync(on_done)
     self:runInSyncCoroutine(run)
 end
 
+function BookOrbit:annotationChangeSyncEnabled()
+    local settings = self.settings
+    return self.in_reader == true and settings.annotation_sync_on_change == true
+        and settings.auto_sync == true and settings.annotation_sync == true
+        and self:isLoggedIn()
+end
+
+-- A highlight, note or bookmark changed in the open book. The exchange it
+-- schedules runs through the sync coordinator after whatever sync is running,
+-- so a change made during one is never dropped.
+function BookOrbit:scheduleAnnotationChangeSync()
+    if not self:annotationChangeSyncEnabled() then return false end
+    if BookOrbitRemoteApply.active(self.ui) then return false end
+    local digest = self:getDocumentDigest()
+    -- An unmatched book is left to the open and close syncs, which match it:
+    -- matching here would cost a request for every edit.
+    if not self:isOpenBookMatched(digest) or self:isOpenBookPositionIncompatible(digest) then return false end
+    -- Until an exchange starts: a run dropped while offline leaves it for the
+    -- next connection.
+    self.annotation_change_pending = true
+    return self:getOpenAnnotationScheduler():reschedule(self, digest, ANNOTATION_CHANGE_SYNC_REASON,
+        ANNOTATION_CHANGE_SYNC_DELAY)
+end
+
+-- KOReader reports adds, deletes, style changes and notes added or removed
+-- here. Returns nothing, so the event still reaches the modules after this one.
+function BookOrbit:onAnnotationsModified()
+    self:scheduleAnnotationChangeSync()
+end
+
 -- Two-way annotation pull/push for the open book. Runs once per book open;
 -- safe to call again manually, guarded against concurrent syncs.
 function BookOrbit:exchangeAnnotationsForOpenBook(reason, retry_count)
@@ -1115,6 +1159,7 @@ function BookOrbit:exchangeAnnotationsForOpenBook(reason, retry_count)
     end
 
     self.annotation_exchange_running = true
+    self.annotation_change_pending = nil
     local client = self:newClient()
     -- Decided once for both exchanges: the highlight exchange fills a new sidecar
     -- and the marker is written after both, so a dogear exchange that looked
@@ -1340,6 +1385,11 @@ function BookOrbit:_onSuspend()
     local snap = BookOrbitBookSync.capture(self)
     if not snap then return end
     if not self:enqueueLifecycleSnapshot(snap, "suspend") then return end
+    -- The snapshot carries the book's annotations as they are now.
+    self.annotation_change_pending = nil
+    local scheduler = self.open_annotation_scheduler
+    local waiting = scheduler and scheduler:status()
+    if waiting and waiting.reason == ANNOTATION_CHANGE_SYNC_REASON then scheduler:clear(waiting.token) end
     self:requestLifecycleOutboxDrain("suspend")
 end
 
@@ -1349,6 +1399,10 @@ function BookOrbit:_onNetworkConnected()
         if self:shouldSkipAutoSyncOffline("network_connected") then return end
         self:requestLifecycleOutboxDrain("network_connected")
         self:requestProgressPull(false, false, "network_connected")
+        if self.annotation_change_pending then
+            self.annotation_change_pending = nil
+            self:scheduleAnnotationChangeSync()
+        end
         self:requestUpdateCheck(false, "network_connected")
     end)
 end

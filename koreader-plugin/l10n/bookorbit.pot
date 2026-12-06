@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookorbit.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookorbit/bookorbit/issues\n"
-"POT-Creation-Date: 2026-11-25 00:19+0000\n"
+"POT-Creation-Date: 2026-12-05 17:07+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -4281,6 +4281,10 @@ msgstr ""
 msgid "Two-way highlights & bookmarks"
 msgstr ""
 
+#: bookorbit_main_menu.lua bookorbit_settings_page.lua
+msgid "Sync on annotation change"
+msgstr ""
+
 #: bookorbit_main_menu.lua
 msgid "Skip offline auto-sync"
 msgstr ""
@@ -4790,6 +4794,14 @@ msgstr ""
 
 #: bookorbit_settings_page.lua
 msgid "Bring marks made elsewhere to this device"
+msgstr ""
+
+#: bookorbit_settings_page.lua
+msgid "Needs Auto-sync and two-way highlights"
+msgstr ""
+
+#: bookorbit_settings_page.lua
+msgid "Sync highlights and notes when they change"
 msgstr ""
 
 #: bookorbit_settings_page.lua
